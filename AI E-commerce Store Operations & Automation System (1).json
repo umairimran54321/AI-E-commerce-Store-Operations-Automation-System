@@ -1,0 +1,1630 @@
+{
+  "name": "AI E-commerce Store Operations & Automation System",
+  "nodes": [
+    {
+      "parameters": {
+        "jsCode": "// Normalize Input\n// Makes Webhook and Gmail requests look the same to the AI Agent: { body: { payload } }\n// and keeps the reply channel (trigger / reply_to / message_id) so the final answer\n// can be sent back the same way the request arrived.\nconst out = [];\n\nfor (const item of $input.all()) {\n  const j = item.json || {};\n  const isGmail = j.threadId !== undefined || j.snippet !== undefined;\n\n  if (isGmail) {\n    const fromObj = j.from && j.from.value && j.from.value[0] ? j.from.value[0] : {};\n    let email = fromObj.address || '';\n    let name = fromObj.name || '';\n\n    if (!email) {\n      // Gmail \"simple\" output: From = 'Name <name@mail.com>'\n      const raw = String(j.From || (j.from && j.from.text) || (typeof j.from === 'string' ? j.from : ''));\n      const m = raw.match(/^(.*?)<([^>]+)>/);\n      if (m) {\n        name = name || m[1].replace(/[\"']/g, '').trim();\n        email = m[2].trim();\n      } else if (raw.includes('@')) {\n        email = raw.trim();\n      }\n    }\n\n    const subject = String(j.subject || j.Subject || '');\n    const text = String(j.text || j.snippet || '').trim().slice(0, 4000);\n\n    out.push({\n      json: {\n        trigger: 'gmail',\n        reply_to: email,\n        message_id: j.id || '',\n        thread_id: j.threadId || '',\n        body: {\n          payload: {\n            event: 'customer_email',\n            source: 'gmail',\n            customer: { name, email },\n            subject,\n            customer_message: text,\n            message_id: j.id || '',\n            thread_id: j.threadId || ''\n          }\n        }\n      }\n    });\n  } else {\n    const body = j.body && typeof j.body === 'object' ? j.body : {};\n    // Accept both { payload: {...} } and a flat body\n    const payload = body.payload !== undefined ? body.payload : body;\n\n    out.push({\n      json: {\n        ...j,\n        body: { ...body, payload },\n        trigger: 'webhook',\n        reply_to: '',\n        message_id: '',\n        thread_id: ''\n      }\n    });\n  }\n}\n\nreturn out;\n"
+      },
+      "id": "4cd8d429-7d75-4641-8487-7e86d085a561",
+      "name": "Normalize Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        384,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "getAll",
+        "projectRef": "rltfjmjiwoddmelocttj",
+        "tableId": "stores",
+        "filterType": "none"
+      },
+      "id": "6386306f-b99c-4076-a363-45657c760451",
+      "name": "Get Stores",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        432,
+        1248
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "kMA2opx6jL7OyQ02",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "getAll",
+        "projectRef": "rltfjmjiwoddmelocttj",
+        "tableId": "customers",
+        "filterType": "none"
+      },
+      "id": "caf9cef2-b0ec-46bc-abdd-f57798f1d818",
+      "name": "Get Customers",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        560,
+        1392
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "kMA2opx6jL7OyQ02",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "getAll",
+        "projectRef": "rltfjmjiwoddmelocttj",
+        "tableId": "products_inventory",
+        "filterType": "none"
+      },
+      "id": "5d44d6f2-d4d6-45b1-9810-e91d32f158c0",
+      "name": "Get Products Inventory",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        672,
+        1392
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "kMA2opx6jL7OyQ02",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "getAll",
+        "projectRef": "rltfjmjiwoddmelocttj",
+        "tableId": "orders",
+        "filterType": "none"
+      },
+      "id": "f5f0ad18-dbbb-4302-946a-804ae8049f8a",
+      "name": "Get Orders",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        800,
+        1392
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "kMA2opx6jL7OyQ02",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "getAll",
+        "projectRef": "rltfjmjiwoddmelocttj",
+        "tableId": "shipments",
+        "filterType": "none"
+      },
+      "id": "232c3db9-7328-493b-98ec-c34ae382f204",
+      "name": "Get Shipments",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        912,
+        1392
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "kMA2opx6jL7OyQ02",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "getAll",
+        "projectRef": "rltfjmjiwoddmelocttj",
+        "tableId": "operations",
+        "filterType": "none"
+      },
+      "id": "7faf441d-cb99-49b6-9606-8abcbe8eeccb",
+      "name": "Get Operations",
+      "type": "n8n-nodes-base.supabaseTool",
+      "typeVersion": 1,
+      "position": [
+        1040,
+        1392
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "kMA2opx6jL7OyQ02",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Parse Agent Output\n// Unwraps the AI Agent's JSON and flattens it into n8n items.\n// create_new_order  -> ONE item per ordered product (each matched with its inventory record)\n// every other intent -> ONE item for the whole request\nconst output = [];\n\nconst normalizeItems = (() => {\n  try { return $('Normalize Input').all(); } catch (e) { return []; }\n})();\n\nfunction parseJSON(value) {\n  if (typeof value !== 'string') return value;\n  let t = value.trim();\n  t = t.replace(/^```(?:json)?\\s*/i, '').replace(/\\s*```$/, '').trim();\n\n  if (!t.startsWith('{') && !t.startsWith('[')) {\n    const a = t.indexOf('{');\n    const b = t.lastIndexOf('}');\n    if (a !== -1 && b > a) t = t.slice(a, b + 1);\n  }\n\n  if ((t.startsWith('{') && t.endsWith('}')) || (t.startsWith('[') && t.endsWith(']'))) {\n    try { return JSON.parse(t); } catch (e) { return value; }\n  }\n  return value;\n}\n\nconst str = value => {\n  if (value === null || value === undefined) return '';\n  if (typeof value === 'string') return value;\n  if (typeof value === 'object') return JSON.stringify(value);\n  return String(value);\n};\n\nconst hasValue = v => v !== null && v !== undefined && String(v).trim() !== '';\n\nconst num = value => {\n  if (!hasValue(value)) return 0;\n  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;\n  const n = Number(String(value).replace(/[^0-9.\\-]/g, ''));\n  return Number.isFinite(n) ? n : 0;\n};\n\nconst lc = v => String(v ?? '').trim().toLowerCase();\n\nconst agentItems = $input.all();\n\nfor (let idx = 0; idx < agentItems.length; idx++) {\n  const item = agentItems[idx];\n  const ctx = (normalizeItems[idx] || normalizeItems[0] || { json: {} }).json || {};\n\n  let data = parseJSON(item.json);\n  if (!data || typeof data !== 'object' || Array.isArray(data)) data = {};\n\n  // Unwrap AI Agent output\n  if (typeof data.output === 'string') {\n    const parsed = parseJSON(data.output);\n    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {\n      data = parsed;\n    } else {\n      data = { message: data.output };   // agent answered in plain text\n    }\n  } else if (data.output && typeof data.output === 'object' && !Array.isArray(data.output)) {\n    data = data.output;\n  }\n\n  const store = data.store || {};\n  const customer = data.customer || {};\n  const customerDetails = customer.customer_details || {};\n  const order = data.order || {};\n  const orderLookup = data.order_lookup || {};\n  const shipment = data.shipment || {};\n  const checks = data.database_checks || {};\n  const knowledge = data.knowledge_base || {};\n\n  const shippingParsed = parseJSON(order.shipping_address);\n  const shipping = shippingParsed && typeof shippingParsed === 'object' && !Array.isArray(shippingParsed)\n    ? shippingParsed\n    : (typeof shippingParsed === 'string' && shippingParsed.trim() ? { address_line: shippingParsed } : {});\n\n  const orderItemsParsed = parseJSON(order.items);\n  const orderItems = Array.isArray(orderItemsParsed) ? orderItemsParsed : [];\n\n  const productsParsed = parseJSON(data.products);\n  const inventoryProducts = Array.isArray(productsParsed) ? productsParsed : [];\n\n  const intent = str(data.intent);\n\n  // ---------- fields shared by every output item ----------\n  const base = {\n    // Reply channel (needed by the final reply nodes)\n    trigger: str(ctx.trigger || 'webhook'),\n    reply_to: str(ctx.reply_to),\n    message_id: str(ctx.message_id),\n    thread_id: str(ctx.thread_id),\n    raw_payload: str(ctx.body && ctx.body.payload),\n    request_index: idx,\n\n    // Request information\n    event: str(data.event),\n    intent,\n    source: str(data.source),\n    message: str(data.message),\n\n    // Knowledge Base\n    knowledge_base_status: str(knowledge.knowledge_base_status),\n    knowledge_base_search_topic: str(knowledge.search_topic),\n    retrieved_information: str(knowledge.retrieved_information || []),\n    relevant_policies: str(knowledge.relevant_policies || []),\n    knowledge_base_data_source: str(knowledge.data_source),\n\n    // Store\n    store_status: str(store.store_status),\n    store_data_source: str(store.data_source),\n    store_id: str(store.store_id),\n    store_reference: str(store.store_reference),\n    store_name: str(store.store_name),\n    platform: str(store.platform),\n    store_currency: str(store.currency),\n    timezone: str(store.timezone),\n    store_settings: str(store.store_settings || {}),\n\n    // Customer\n    customer_status: str(customer.customer_status),\n    customer_data_source: str(customer.data_source),\n    customer_id: str(customer.customer_id),\n    customer_name: str(customerDetails.name),\n    customer_email: str(customerDetails.email),\n    customer_phone: str(customerDetails.phone),\n    customer_address: str(customerDetails.address),\n    customer_store_id: str(customerDetails.store_id),\n    customer_created_at: str(customerDetails.created_at),\n\n    // Order\n    order_data_source: str(order.data_source),\n    order_id: str(order.order_id),\n    external_order_id: str(order.external_order_id),\n    order_number: str(order.order_number),\n    order_customer_id: str(order.customer_id || customer.customer_id),\n    order_store_id: str(order.store_id || store.store_id),\n    payment_status: str(order.payment_status),\n    fulfillment_status: str(order.fulfillment_status),\n    order_status: str(order.order_status),\n    subtotal: str(order.subtotal),\n    shipping_cost: str(order.shipping_cost),\n    tax: str(order.tax),                                   // VAT RATE in % for new orders\n    vat_rate: str(order.vat_rate ?? order.tax_rate ?? ''),\n    total_amount: str(order.total_amount),\n    order_currency: str(order.currency),\n    order_date: str(order.order_date),\n    order_items_json: str(orderItems),\n\n    // Shipping address\n    shipping_address: str(shipping),\n    shipping_recipient: str(shipping.recipient_name),\n    address_line: str(shipping.address_line),\n    address_line_1: str(shipping.address_line_1),\n    city: str(shipping.city),\n    state: str(shipping.state),\n    postal_code: str(shipping.postal_code),\n    country: str(shipping.country),\n\n    // Order lookup\n    order_status_lookup: str(orderLookup.order_status_lookup),\n    existing_order_id: str(orderLookup.order_id),\n\n    // Shipment\n    shipment_data_source: str(shipment.data_source),\n    shipment_status_lookup: str(shipment.shipment_status_lookup),\n    shipment_id: str(shipment.shipment_id),\n    shipment_order_id: str(shipment.order_id),\n    carrier: str(shipment.carrier),\n    tracking_number: str(shipment.tracking_number),\n    shipment_status: str(shipment.shipment_status),\n    estimated_delivery: str(shipment.estimated_delivery),\n    tracking_events: str(shipment.tracking_events || []),\n\n    // Database checks\n    store_lookup: str(checks.store_lookup),\n    customer_lookup: str(checks.customer_lookup),\n    product_lookup: str(checks.product_lookup),\n    inventory_lookup: str(checks.inventory_lookup),\n    order_lookup: str(checks.order_lookup),\n    shipment_lookup: str(checks.shipment_lookup),\n\n    // Every inventory record the agent retrieved (used by manage_inventory)\n    products_json: str(inventoryProducts),\n\n    // Final information\n    missing_fields: str(data.missing_fields || []),\n    confidence: str(data.confidence)\n  };\n\n  // ---------- per-product fields ----------\n  const findInventory = oi => inventoryProducts.find(p =>\n    (hasValue(oi.sku) && hasValue(p.sku) && lc(oi.sku) === lc(p.sku)) ||\n    (hasValue(oi.product_id) && hasValue(p.product_id) && String(oi.product_id) === String(p.product_id))\n  ) || inventoryProducts.find(p =>\n    hasValue(oi.product_name || oi.product) &&\n    lc(oi.product_name || oi.product) === lc(p.product_name) &&\n    lc(oi.variant) === lc(p.variant)\n  ) || {};\n\n  const lineFields = (orderItem, inventory) => {\n    const quantityOnHand = num(inventory.quantity_on_hand);\n    const quantityReserved = num(inventory.quantity_reserved);\n\n    const requestedQuantity = num(\n      orderItem.quantity ?? orderItem.qty ?? orderItem.requested_quantity ?? inventory.requested_quantity\n    );\n\n    const availableStock = hasValue(inventory.available_stock)\n      ? num(inventory.available_stock)\n      : Math.max(0, quantityOnHand - quantityReserved);\n\n    const payloadUnitPrice = num(orderItem.unit_price ?? orderItem.price);\n    const dbUnitPrice = num(inventory.unit_price ?? inventory.price);\n    const unitPrice = dbUnitPrice > 0 ? dbUnitPrice : payloadUnitPrice;   // database price wins\n\n    return {\n      product_id: str(inventory.product_id || orderItem.product_id),\n      product_status: str(inventory.product_status),\n      product_data_source: str(inventory.data_source),\n      inventory_matched: Object.keys(inventory).length > 0 && inventory.product_status !== 'product_not_found',\n      sku: str(orderItem.sku || inventory.sku),\n      product_name: str(orderItem.product_name || orderItem.product || inventory.product_name),\n      variant: str(orderItem.variant || inventory.variant),\n      description: str(inventory.description),\n      payload_unit_price: str(payloadUnitPrice),\n      db_unit_price: str(dbUnitPrice),\n      unit_price: str(unitPrice),\n      product_currency: str(inventory.currency || order.currency),\n      line_total: str(unitPrice * requestedQuantity),\n\n      quantity_on_hand: str(inventory.quantity_on_hand),\n      quantity_reserved: str(inventory.quantity_reserved),\n      available_stock: str(availableStock),\n      requested_quantity: str(requestedQuantity),\n      remaining_quantity: str(Math.max(0, requestedQuantity - quantityOnHand)),\n      remaining_available_quantity: str(Math.max(0, requestedQuantity - availableStock)),\n      stock_shortage: str(Math.max(0, requestedQuantity - availableStock)),\n      reorder_point: str(inventory.reorder_point),\n      safety_stock: str(inventory.safety_stock),\n      availability_status: str(inventory.availability_status)\n    };\n  };\n\n  let lines = [];\n\n  if (intent === 'create_new_order') {\n    if (orderItems.length) {\n      lines = orderItems.map(oi => ({ oi, inv: findInventory(oi) }));\n    } else {\n      // Agent only returned the products array -> build lines from it\n      lines = inventoryProducts.map(p => ({\n        oi: {\n          sku: p.sku,\n          product_id: p.product_id,\n          product_name: p.product_name,\n          variant: p.variant,\n          quantity: p.requested_quantity,\n          unit_price: p.unit_price\n        },\n        inv: p\n      }));\n    }\n  }\n\n  if (!lines.length) lines = [{ oi: {}, inv: {} }];\n\n  lines.forEach((line, lineIndex) => {\n    output.push({\n      json: {\n        ...base,\n        line_index: lineIndex,\n        ...lineFields(line.oi, line.inv)\n      }\n    });\n  });\n}\n\nreturn output;\n"
+      },
+      "id": "4825e1ec-c095-48af-b46d-b23a16288a25",
+      "name": "Parse Agent Output",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1056,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Validate and Calculate Order\n// Merges ALL product lines of the request into ONE order, validates it,\n// calculates subtotal / VAT / shipping / total and generates the IDs.\nconst rows = $input.all().map(i => i.json);\n\nif (!rows.length) throw new Error('No order data received from Parse Agent Output');\nif (new Set(rows.map(r => r.request_index)).size > 1) {\n  throw new Error('More than one request arrived in the same execution. Process one request at a time.');\n}\n\nconst first = rows[0];\nconst errors = [];\nconst warnings = [];\n\n// VAT rate (%) used only when the request does not carry one\nconst DEFAULT_VAT_RATE = 0;\n\nconst has = v => v !== null && v !== undefined && String(v).trim() !== '';\nconst toNum = v => {\n  if (!has(v)) return 0;\n  const n = Number(String(v).replace(/[^0-9.\\-]/g, ''));\n  return Number.isFinite(n) ? n : 0;\n};\nconst r2 = n => Math.round((n + Number.EPSILON) * 100) / 100;\n\nconst uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {\n  const r = (Math.random() * 16) | 0;\n  return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);\n});\nconst code = prefix =>\n  prefix + '-' + Date.now().toString(36).toUpperCase() + '-' +\n  Math.random().toString(36).substring(2, 7).toUpperCase();\n\n// ---------- store ----------\nif (first.store_status !== 'found' || !has(first.store_id)) {\n  errors.push('We could not identify the store for this order.');\n}\n\n// ---------- customer ----------\nlet customerUuid = '';\nlet externalCustomerId = '';\nconst customerIsNew = first.customer_status === 'not_found';\n\nif (first.customer_status === 'found') {\n  if (!has(first.customer_id)) errors.push('The customer record could not be verified.');\n  customerUuid = first.customer_id;\n} else if (customerIsNew) {\n  if (!has(first.customer_name)) errors.push('Customer name is required to create a new customer.');\n  if (!has(first.customer_email) && !has(first.customer_phone)) {\n    errors.push('A customer email or phone number is required to create a new customer.');\n  }\n  customerUuid = uuid();\n  externalCustomerId = code('CUST');\n} else {\n  errors.push('We could not verify the customer information (' + (first.customer_status || 'no result') + ').');\n}\n\n// ---------- duplicate order ----------\nif (first.order_status_lookup === 'found') {\n  errors.push('An order with reference ' + (first.external_order_id || first.order_number) + ' already exists.');\n}\n\n// ---------- product lines ----------\nconst items = [];\nconst realLines = rows.filter(r => has(r.sku) || has(r.product_name) || has(r.product_id));\n\nif (!realLines.length) errors.push('The order does not contain any products.');\n\nfor (const r of realLines) {\n  const label = (r.product_name || r.sku || 'Product') + (r.variant ? ' (' + r.variant + ')' : '');\n  const qty = toNum(r.requested_quantity);\n  const onHand = toNum(r.quantity_on_hand);\n  const reserved = toNum(r.quantity_reserved);\n  const available = toNum(r.available_stock);\n  const dbPrice = toNum(r.db_unit_price);\n  const payloadPrice = toNum(r.payload_unit_price);\n\n  if (!r.inventory_matched) {\n    errors.push(label + ' was not found in our product catalog.');\n    continue;\n  }\n  if (!(qty > 0) || !Number.isInteger(qty)) {\n    errors.push('Invalid quantity for ' + label + '.');\n    continue;\n  }\n  if (qty > available) {\n    errors.push(label + ': only ' + available + ' in stock (requested ' + qty + ').');\n  }\n\n  let unitPrice = dbPrice > 0 ? dbPrice : payloadPrice;\n  if (!(unitPrice > 0)) {\n    errors.push('No valid price found for ' + label + '.');\n  } else if (dbPrice > 0 && payloadPrice > 0 && Math.abs(dbPrice - payloadPrice) > 0.01) {\n    warnings.push('Price mismatch for ' + label + ': request ' + payloadPrice + ', catalog ' + dbPrice + ' (catalog price used).');\n  }\n\n  items.push({\n    sku: r.sku,\n    product_id: r.product_id,\n    product_name: r.product_name,\n    variant: r.variant,\n    quantity: qty,\n    unit_price: r2(unitPrice),\n    line_total: r2(unitPrice * qty),\n    quantity_on_hand: onHand,\n    quantity_reserved: reserved,\n    available_stock: available,\n    new_quantity_on_hand: Math.max(0, onHand - qty)\n  });\n}\n\n// ---------- totals ----------\nconst subtotal = r2(items.reduce((s, i) => s + i.line_total, 0));\nconst vatRate = has(first.vat_rate) ? toNum(first.vat_rate) : (has(first.tax) ? toNum(first.tax) : DEFAULT_VAT_RATE);\nconst vatAmount = r2(subtotal * (vatRate / 100));\nconst shippingCost = r2(toNum(first.shipping_cost));\nconst total = r2(subtotal + vatAmount + shippingCost);\n\n// ---------- IDs / defaults ----------\nconst now = new Date().toISOString();\nconst orderNumber = has(first.order_number) ? first.order_number : code('ORD');\nconst externalOrderId = has(first.external_order_id) ? first.external_order_id : orderNumber;\n\nconst currency = first.order_currency || first.store_currency || (realLines[0] && realLines[0].product_currency) || '';\n\nconst addressParts = [first.address_line_1 || first.address_line, first.city, first.state, first.postal_code, first.country]\n  .filter(has);\nconst shippingAddressText = addressParts.join(', ');\n\nconst keep = [\n  'trigger', 'reply_to', 'message_id', 'thread_id', 'raw_payload', 'request_index',\n  'event', 'intent', 'source', 'message',\n  'store_status', 'store_id', 'store_reference', 'store_name', 'platform', 'store_currency',\n  'customer_status', 'customer_name', 'customer_email', 'customer_phone', 'customer_address'\n];\nconst ctx = {};\nfor (const k of keep) ctx[k] = first[k];\n\nreturn [{\n  json: {\n    ...ctx,\n    valid: errors.length === 0,\n    errors,\n    warnings,\n\n    customer_is_new: customerIsNew,\n    customer_uuid: customerUuid,\n    external_customer_id: externalCustomerId,\n\n    order_uuid: uuid(),\n    shipment_uuid: uuid(),\n    order_number: orderNumber,\n    external_order_id: externalOrderId,\n    payment_status: has(first.payment_status) ? first.payment_status : 'pending',\n    fulfillment_status: has(first.fulfillment_status) ? first.fulfillment_status : 'unfulfilled',\n    order_status: has(first.order_status) ? first.order_status : 'open',\n    order_currency: currency,\n\n    items,\n    item_names: items.map(i => i.product_name + (i.variant ? ' (' + i.variant + ')' : '') + ' x' + i.quantity).join(', '),\n    line_items_json: JSON.stringify(items.map(i => ({\n      sku: i.sku, product_id: i.product_id, product_name: i.product_name, variant: i.variant,\n      quantity: i.quantity, unit_price: i.unit_price, line_total: i.line_total\n    }))),\n\n    subtotal,\n    vat_rate: vatRate,\n    vat_amount: vatAmount,\n    shipping_cost: shippingCost,\n    total,\n\n    shipping_address_text: shippingAddressText,\n    created_at: now,\n    updated_at: now\n  }\n}];\n"
+      },
+      "id": "7b96b43c-331a-4c91-992c-cd5364e2e698",
+      "name": "Validate and Calculate Order",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "47040f57-02f6-47ea-86bc-3e214e642c06",
+              "leftValue": "={{ $json.valid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "dafd82c3-274b-49da-9320-119c8d3d065d",
+      "name": "Order Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1872,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Order Rejected Response\n// Validation failed -> nothing was written to Supabase.\nconst ctx = $input.first().json;\nconst errors = ctx.errors || [];\n\nconst message =\n  \"Thank you for your order request. Unfortunately we couldn't place it yet:\\n\" +\n  errors.map(e => '- ' + e).join('\\n') +\n  '\\n\\nPlease check the details and send the order again, or reply to this message and our team will help you.';\n\nreturn [{\n  json: {\n    trigger: ctx.trigger,\n    reply_to: ctx.reply_to,\n    message_id: ctx.message_id,\n    response: {\n      success: false,\n      intent: 'create_new_order',\n      message,\n      data: { order_created: false, errors, warnings: ctx.warnings || [] }\n    }\n  }\n}];\n"
+      },
+      "id": "ba577cbd-0b8b-4dc1-95ff-21349f6c05c5",
+      "name": "Order Rejected Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2144,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "41b0f2a6-7797-409f-9d14-72fc7642c487",
+              "leftValue": "={{ $json.customer_is_new }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2c1770c1-129c-4e26-a73c-16cf4c4061d2",
+      "name": "Customer Is New?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2144,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "projectRef": "rltfjmjiwoddmelocttj",
+        "tableId": "orders",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "id",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.order_uuid }}"
+            },
+            {
+              "fieldId": "store_id",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.store_id }}"
+            },
+            {
+              "fieldId": "customer_id",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.customer_uuid }}"
+            },
+            {
+              "fieldId": "external_order_id",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.external_order_id }}"
+            },
+            {
+              "fieldId": "order_number",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.order_number }}"
+            },
+            {
+              "fieldId": "payment_status",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.payment_status }}"
+            },
+            {
+              "fieldId": "fulfillment_status",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.fulfillment_status }}"
+            },
+            {
+              "fieldId": "order_status",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.order_status }}"
+            },
+            {
+              "fieldId": "currency",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.order_currency }}"
+            },
+            {
+              "fieldId": "subtotal",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.subtotal }}"
+            },
+            {
+              "fieldId": "shipping_cost",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.shipping_cost }}"
+            },
+            {
+              "fieldId": "tax",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.vat_amount }}"
+            },
+            {
+              "fieldId": "grand_total",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.total }}"
+            },
+            {
+              "fieldId": "line_items",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.line_items_json }}"
+            },
+            {
+              "fieldId": "shipping_address",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.shipping_address_text }}"
+            },
+            {
+              "fieldId": "ordered_at",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.created_at }}"
+            },
+            {
+              "fieldId": "source_updated_at",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.updated_at }}"
+            },
+            {
+              "fieldId": "created_at",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.created_at }}"
+            },
+            {
+              "fieldId": "updated_at",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.updated_at }}"
+            }
+          ]
+        }
+      },
+      "id": "b0307acc-1208-44a2-9788-207469115348",
+      "name": "Create Order",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2656,
+        176
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "kMA2opx6jL7OyQ02",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "projectRef": "rltfjmjiwoddmelocttj",
+        "tableId": "shipments",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "id",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.shipment_uuid }}"
+            },
+            {
+              "fieldId": "store_id",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.store_id }}"
+            },
+            {
+              "fieldId": "order_id",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.order_uuid }}"
+            },
+            {
+              "fieldId": "tracking_provider",
+              "fieldValue": "aftership"
+            },
+            {
+              "fieldId": "tracking_status",
+              "fieldValue": "pending"
+            },
+            {
+              "fieldId": "created_at",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.created_at }}"
+            },
+            {
+              "fieldId": "updated_at",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.updated_at }}"
+            }
+          ]
+        }
+      },
+      "id": "be0aaad4-bfae-43da-80c5-894b6edb5e47",
+      "name": "Create Shipment",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2912,
+        176
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "kMA2opx6jL7OyQ02",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Split Order Items\n// One item per ordered product so \"Update Inventory\" runs once per product.\nconst ctx = $('Validate and Calculate Order').first().json;\n\nreturn ctx.items.map(i => ({\n  json: {\n    store_id: ctx.store_id,\n    sku: i.sku,\n    product_id: i.product_id,\n    quantity_ordered: i.quantity,\n    quantity_on_hand_before: i.quantity_on_hand,\n    new_quantity_on_hand: i.new_quantity_on_hand,\n    updated_at: ctx.updated_at\n  }\n}));\n"
+      },
+      "id": "a40333d6-5eac-4a48-a67c-dc25d7f68257",
+      "name": "Split Order Items",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3184,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "operation": "update",
+        "projectRef": "rltfjmjiwoddmelocttj",
+        "tableId": "products_inventory",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "sku",
+              "condition": "eq",
+              "keyValue": "={{ $json.sku }}"
+            },
+            {
+              "keyName": "store_id",
+              "condition": "eq",
+              "keyValue": "={{ $json.store_id }}"
+            }
+          ]
+        },
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "quantity_on_hand",
+              "fieldValue": "={{ $json.new_quantity_on_hand }}"
+            }
+          ]
+        }
+      },
+      "id": "5f17f35f-4521-4a62-8e22-f95e27715409",
+      "name": "Update Inventory",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        3440,
+        176
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "kMA2opx6jL7OyQ02",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Finalize Order Result\n// Runs once after every product's inventory was updated.\nconst ctx = $('Validate and Calculate Order').first().json;\n\nconst updatedRows = $input.all().filter(i => i.json && Object.keys(i.json).length > 0).length;\nconst warnings = [...ctx.warnings];\nif (updatedRows < ctx.items.length) {\n  warnings.push('Inventory was updated for ' + updatedRows + ' of ' + ctx.items.length + ' products - please check stock levels.');\n}\n\nconst money = n => Number(n).toFixed(2) + (ctx.order_currency ? ' ' + ctx.order_currency : '');\nconst name = ctx.customer_name ? ' ' + ctx.customer_name : '';\n\nconst lines = ctx.items\n  .map(i => '- ' + i.product_name + (i.variant ? ' (' + i.variant + ')' : '') + ' x' + i.quantity + ' @ ' + money(i.unit_price))\n  .join('\\n');\n\nconst message =\n  'Thank you' + name + '! Your order ' + ctx.order_number + ' has been received.\\n\\n' +\n  lines + '\\n\\n' +\n  'Subtotal: ' + money(ctx.subtotal) + '\\n' +\n  'VAT (' + ctx.vat_rate + '%): ' + money(ctx.vat_amount) + '\\n' +\n  'Shipping: ' + money(ctx.shipping_cost) + '\\n' +\n  'Total: ' + money(ctx.total) + '\\n\\n' +\n  'We will send your tracking details as soon as the order ships.';\n\nconst ownerNotification =\n  'New order ' + ctx.order_number + ' received.\\n\\n' +\n  'Store: ' + (ctx.store_name || ctx.store_id) + '\\n' +\n  'Customer: ' + (ctx.customer_name || '-') + ' (' + (ctx.customer_email || ctx.customer_phone || '-') + ')' +\n  (ctx.customer_is_new ? ' - NEW customer ' + ctx.external_customer_id : '') + '\\n' +\n  'Customer ID: ' + ctx.customer_uuid + '\\n' +\n  'Order ID: ' + ctx.order_uuid + '\\n\\n' +\n  'Items:\\n' + lines + '\\n\\n' +\n  'Subtotal: ' + money(ctx.subtotal) + '\\n' +\n  'VAT: ' + money(ctx.vat_amount) + '\\n' +\n  'Shipping: ' + money(ctx.shipping_cost) + '\\n' +\n  'Total: ' + money(ctx.total) +\n  (warnings.length ? '\\n\\nWarnings:\\n- ' + warnings.join('\\n- ') : '');\n\nreturn [{\n  json: {\n    trigger: ctx.trigger,\n    reply_to: ctx.reply_to,\n    message_id: ctx.message_id,\n    owner_notification: ownerNotification,\n    response: {\n      success: true,\n      intent: 'create_new_order',\n      message,\n      data: {\n        order_id: ctx.order_uuid,\n        order_number: ctx.order_number,\n        external_order_id: ctx.external_order_id,\n        customer_id: ctx.customer_uuid,\n        customer_created: ctx.customer_is_new,\n        shipment_id: ctx.shipment_uuid,\n        currency: ctx.order_currency,\n        items: ctx.items,\n        subtotal: ctx.subtotal,\n        vat_rate: ctx.vat_rate,\n        vat_amount: ctx.vat_amount,\n        shipping_cost: ctx.shipping_cost,\n        total: ctx.total,\n        inventory_rows_updated: updatedRows,\n        warnings\n      }\n    }\n  }\n}];\n"
+      },
+      "id": "2f25ae18-8775-4e78-96e9-dce052113d20",
+      "name": "Finalize Order Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3696,
+        176
+      ]
+    },
+    {
+      "parameters": {
+        "sendTo": "ranahamza75311@gmail.com",
+        "subject": "=New Order Received: {{ $json.response.data.order_number }}",
+        "emailType": "text",
+        "message": "={{ $json.owner_notification }}",
+        "options": {}
+      },
+      "id": "4e06df76-fa14-43b7-b935-4337016e02f4",
+      "name": "Notify Store Owner",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3952,
+        0
+      ],
+      "webhookId": "aa8e1262-a767-4092-8d93-685ce4b2ff8b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3p4O4YtZgZANriCK",
+          "name": "Gmail account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Order Details Response\nconst b = $input.first().json;\nconst found = b.order_status_lookup === 'found' || b.order_lookup === 'found';\n\nreturn [{\n  json: {\n    trigger: b.trigger,\n    reply_to: b.reply_to,\n    message_id: b.message_id,\n    response: {\n      success: true,\n      intent: 'get_order_details',\n      message: b.message || (found\n        ? 'I found your order. Let me know what you would like to check.'\n        : 'Could you please share your order number or the email used for the order so I can look it up?'),\n      data: {\n        order_found: found,\n        order_id: b.order_id,\n        order_number: b.order_number,\n        external_order_id: b.external_order_id,\n        payment_status: b.payment_status,\n        fulfillment_status: b.fulfillment_status,\n        order_status: b.order_status,\n        subtotal: b.subtotal,\n        shipping_cost: b.shipping_cost,\n        tax: b.tax,\n        total_amount: b.total_amount,\n        currency: b.order_currency,\n        order_date: b.order_date,\n        shipping_address: b.shipping_address\n      }\n    }\n  }\n}];\n"
+      },
+      "id": "072f9440-707e-4501-aec1-188b95772fde",
+      "name": "Order Details Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "c96c3673-78f9-4d58-9c1f-a51bb070bae0",
+              "leftValue": "={{ $json.tracking_number }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "582e609a-a7ef-4094-ba4f-784f2a2e3d61",
+      "name": "Has Tracking Number?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1616,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.aftership.com/tracking/2026-07/trackings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "tracking_numbers",
+              "value": "={{ $json.tracking_number }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "f5f8ce38-7fa4-4e7a-bda9-ffda5fa532dd",
+      "name": "AfterShip Live Tracking",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1824,
+        880
+      ],
+      "disabled": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Build Tracking Response\n// Uses the shipment found in Supabase. If AfterShip is enabled, live carrier data is added.\nconst b = $('Parse Agent Output').first().json;\nconst cur = $input.first().json || {};\n\nlet live = null;\nconst trackings = cur.data && Array.isArray(cur.data.trackings) ? cur.data.trackings : [];\n\nif (trackings.length) {\n  const t = trackings[0];\n  const checkpoints = Array.isArray(t.checkpoints) ? t.checkpoints : [];\n  const last = checkpoints.length ? checkpoints[checkpoints.length - 1] : null;\n  const eta = (t.latest_estimated_delivery && (t.latest_estimated_delivery.datetime || t.latest_estimated_delivery.datetime_max))\n    || (t.aftership_estimated_delivery_date && t.aftership_estimated_delivery_date.estimated_delivery_date)\n    || t.expected_delivery\n    || '';\n\n  live = {\n    provider: 'aftership',\n    status: t.tag || '',\n    status_detail: t.subtag_message || t.subtag || '',\n    carrier: t.slug || '',\n    tracking_number: t.tracking_number || b.tracking_number,\n    tracking_url: t.courier_tracking_link || t.aftership_tracking_url || '',\n    estimated_delivery: eta,\n    last_event: last\n      ? {\n          message: last.message || '',\n          location: last.location || '',\n          time: last.checkpoint_time || last.created_at || ''\n        }\n      : null\n  };\n}\n\nconst found = b.shipment_status_lookup === 'found';\n\nlet message = b.message ||\n  (found\n    ? 'Your shipment is on its way. Let me know if you need anything else.'\n    : 'I could not find a shipment for this order yet. Please share your order number and I will check again.');\n\nif (live && live.status) {\n  message += '\\n\\nLive carrier update: ' + live.status + (live.status_detail ? ' - ' + live.status_detail : '') + '.';\n}\n\nreturn [{\n  json: {\n    trigger: b.trigger,\n    reply_to: b.reply_to,\n    message_id: b.message_id,\n    response: {\n      success: true,\n      intent: 'track_shipment',\n      message,\n      data: {\n        shipment_found: found,\n        order_number: b.order_number,\n        shipment_id: b.shipment_id,\n        carrier: b.carrier,\n        tracking_number: b.tracking_number,\n        shipment_status: b.shipment_status,\n        estimated_delivery: b.estimated_delivery,\n        live_tracking: live\n      }\n    }\n  }\n}];\n"
+      },
+      "id": "61aa9c44-e091-4463-a019-863f4f7b2dd4",
+      "name": "Build Tracking Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Inventory Report\n// Calculates available stock and flags low-stock / out-of-stock products.\nconst b = $input.first().json;\n\nlet products = [];\ntry { products = JSON.parse(b.products_json || '[]'); } catch (e) { products = []; }\nif (!Array.isArray(products)) products = [];\n\nconst has = v => v !== null && v !== undefined && String(v).trim() !== '';\nconst toNum = v => {\n  if (!has(v)) return 0;\n  const n = Number(String(v).replace(/[^0-9.\\-]/g, ''));\n  return Number.isFinite(n) ? n : 0;\n};\n\nconst report = products.map(p => {\n  const onHand = toNum(p.quantity_on_hand);\n  const reserved = toNum(p.quantity_reserved);\n  const available = has(p.available_stock) ? toNum(p.available_stock) : Math.max(0, onHand - reserved);\n  const reorderPoint = has(p.reorder_point) ? toNum(p.reorder_point) : null;\n  const safetyStock = has(p.safety_stock) ? toNum(p.safety_stock) : null;\n\n  const outOfStock = available <= 0;\n  const lowStock = !outOfStock && (\n    (reorderPoint !== null && available <= reorderPoint) ||\n    (safetyStock !== null && available <= safetyStock)\n  );\n\n  return {\n    product_id: p.product_id,\n    sku: p.sku,\n    product_name: p.product_name,\n    variant: p.variant,\n    quantity_on_hand: onHand,\n    quantity_reserved: reserved,\n    available_stock: available,\n    reorder_point: reorderPoint,\n    safety_stock: safetyStock,\n    stock_status: outOfStock ? 'out_of_stock' : (lowStock ? 'low_stock' : 'in_stock')\n  };\n});\n\nconst lowStockItems = report.filter(r => r.stock_status !== 'in_stock');\n\nreturn [{\n  json: {\n    trigger: b.trigger,\n    reply_to: b.reply_to,\n    message_id: b.message_id,\n    response: {\n      success: true,\n      intent: 'manage_inventory',\n      message: b.message || (report.length\n        ? 'Here is the current stock information for the requested products.'\n        : 'I could not find matching products. Could you share the product name or SKU?'),\n      data: {\n        products: report,\n        low_stock_items: lowStockItems,\n        low_stock_count: lowStockItems.length\n      }\n    }\n  }\n}];\n"
+      },
+      "id": "24235345-89e5-4451-b7d0-6ff94c9d42e2",
+      "name": "Inventory Report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        1232
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Support Response  (handle_customer_support and unknown intents)\nconst b = $input.first().json;\n\nreturn [{\n  json: {\n    trigger: b.trigger,\n    reply_to: b.reply_to,\n    message_id: b.message_id,\n    response: {\n      success: true,\n      intent: b.intent || 'unknown',\n      message: b.message ||\n        'Thanks for contacting us. Could you tell me a little more about what you need, for example your order number or the product you are asking about?',\n      data: {\n        knowledge_base_status: b.knowledge_base_status,\n        order_number: b.order_number,\n        order_status: b.order_status,\n        shipment_status: b.shipment_status\n      }\n    }\n  }\n}];\n"
+      },
+      "id": "6e1d82a7-7914-4f93-9cbe-dcd7e2f83fcf",
+      "name": "Support Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        1472
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Prepare Return Operation\n// Builds the row for the Supabase \"operations\" table. Nothing is approved or refunded here -\n// the request is recorded as pending_review for the store team.\nconst b = $input.first().json;\n\nlet payload = {};\ntry {\n  const p = JSON.parse(b.raw_payload || '{}');\n  if (p && typeof p === 'object') payload = p;\n} catch (e) {}\n\nconst has = v => v !== null && v !== undefined && String(v).trim() !== '';\nconst uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => {\n  const r = (Math.random() * 16) | 0;\n  return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);\n});\n\nconst reason = payload.reason || payload.return_reason || payload.customer_message || payload.message || '';\nconst refundRequested = payload.refund_requested !== undefined\n  ? payload.refund_requested\n  : /refund/i.test(JSON.stringify(payload));\n\nconst orderFound = (b.order_status_lookup === 'found' || b.order_lookup === 'found') && has(b.order_id);\nconst canLog = orderFound && has(b.store_id) && has(b.order_customer_id);\n\nconst ref = 'RET-' + Date.now().toString(36).toUpperCase().slice(-6);\nconst now = new Date().toISOString();\n\nreturn [{\n  json: {\n    ...b,\n    can_log: canLog,\n    operation_ref: ref,\n    operation_uuid: uuid(),\n    operation_type: refundRequested ? 'return_and_refund_request' : 'return_request',\n    operation_status: 'pending_review',\n    operation_priority: 'normal',\n    operation_title: '[' + ref + '] Return request for order ' + (b.order_number || b.order_id),\n    operation_description: String(reason || 'Customer requested a return.').slice(0, 1000),\n    operation_payload: JSON.stringify({\n      request: payload,\n      order_number: b.order_number,\n      order_items: b.order_items_json,\n      refund_requested: refundRequested,\n      knowledge_base_status: b.knowledge_base_status,\n      relevant_policies: b.relevant_policies\n    }),\n    created_at: now,\n    updated_at: now\n  }\n}];\n"
+      },
+      "id": "8b5de0ac-9fe2-4f5b-8275-fc01a4d1bd5e",
+      "name": "Prepare Return Operation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "63fb02d6-a27c-4ecb-a549-760b3bd69aca",
+              "leftValue": "={{ $json.can_log }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8ed927a0-3f4e-4f1e-b9fc-3e7f4a48cec4",
+      "name": "Can Log Return?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1872,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "projectRef": "rltfjmjiwoddmelocttj",
+        "tableId": "operations",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "id",
+              "fieldValue": "={{ $json.operation_uuid }}"
+            },
+            {
+              "fieldId": "store_id",
+              "fieldValue": "={{ $json.store_id }}"
+            },
+            {
+              "fieldId": "type",
+              "fieldValue": "={{ $json.operation_type }}"
+            },
+            {
+              "fieldId": "status",
+              "fieldValue": "={{ $json.operation_status }}"
+            },
+            {
+              "fieldId": "priority",
+              "fieldValue": "={{ $json.operation_priority }}"
+            },
+            {
+              "fieldId": "customer_id",
+              "fieldValue": "={{ $json.order_customer_id }}"
+            },
+            {
+              "fieldId": "order_id",
+              "fieldValue": "={{ $json.order_id }}"
+            },
+            {
+              "fieldId": "title",
+              "fieldValue": "={{ $json.operation_title }}"
+            },
+            {
+              "fieldId": "description",
+              "fieldValue": "={{ $json.operation_description }}"
+            },
+            {
+              "fieldId": "payload",
+              "fieldValue": "={{ $json.operation_payload }}"
+            },
+            {
+              "fieldId": "created_at",
+              "fieldValue": "={{ $json.created_at }}"
+            },
+            {
+              "fieldId": "updated_at",
+              "fieldValue": "={{ $json.updated_at }}"
+            }
+          ]
+        }
+      },
+      "id": "6c6678df-2869-4611-a301-62b54561f623",
+      "name": "Create Return Operation",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2144,
+        1696
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "kMA2opx6jL7OyQ02",
+          "name": "Supabase account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Return Response\nconst prep = $('Prepare Return Operation').first().json;\nconst cur = $input.first().json || {};\nconst logged = prep.can_log && cur.id === prep.operation_uuid;\n\nlet message = prep.message ||\n  'Thanks for reaching out about your return. Could you share your order number so I can check it for you?';\n\nif (logged) {\n  message += '\\n\\nI have recorded your request under reference ' + prep.operation_ref +\n    '. Our team will review it and get back to you.';\n} else if (!prep.can_log) {\n  message += '\\n\\nPlease share your order number (or the email used for the order) so we can record the request.';\n}\n\nreturn [{\n  json: {\n    trigger: prep.trigger,\n    reply_to: prep.reply_to,\n    message_id: prep.message_id,\n    response: {\n      success: true,\n      intent: 'process_return_request',\n      message,\n      data: {\n        return_logged: !!logged,\n        reference: logged ? prep.operation_ref : '',\n        operation_id: logged ? prep.operation_uuid : '',\n        status: logged ? prep.operation_status : '',\n        order_number: prep.order_number\n      }\n    }\n  }\n}];\n"
+      },
+      "id": "11de35b4-71f0-409c-8d29-eb7feac4688b",
+      "name": "Return Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        1760
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "2dbf561b-3fc0-4325-aa12-30672b300ae1",
+              "leftValue": "={{ $json.trigger }}",
+              "rightValue": "gmail",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "97469c9c-0172-40f5-af0e-e5be2f41a2a6",
+      "name": "Reply Channel?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4240,
+        912
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $json.message_id }}",
+        "emailType": "text",
+        "message": "={{ $json.response.message }}",
+        "options": {}
+      },
+      "id": "14a3d1a6-fee7-46cb-8122-36af6aa60079",
+      "name": "Reply to Customer Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        4496,
+        816
+      ],
+      "webhookId": "3f0611c1-3733-4bd3-b7a8-b8368c03c31a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3p4O4YtZgZANriCK",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.response }}",
+        "options": {}
+      },
+      "id": "a3fe8823-46e8-41ff-b333-e1c5bf265214",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        4496,
+        1040
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Setup checklist\n1. Re-link the OpenAI, Supabase and Gmail credentials.\n2. Add a Knowledge Base tool to the AI Agent (the prompt requires one).\n3. AfterShip Live Tracking is disabled - enable it and add a Header Auth credential (name `as-api-key`) to use live tracking.\n4. Check column names in the Create/Update nodes match your Supabase schema.",
+        "height": 220,
+        "width": 460,
+        "color": 5
+      },
+      "id": "b5c68bde-34e8-46bd-a4e1-8a2d3c81c7d7",
+      "name": "Sticky Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1504,
+        2160
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "36d73361-e75b-4fcd-ac61-11461761abe8",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        48,
+        1152
+      ],
+      "id": "715bbe65-a620-4b9f-a16a-02ece465a218",
+      "name": "Webhook1",
+      "webhookId": "36d73361-e75b-4fcd-ac61-11461761abe8"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "simple": false,
+        "filters": {
+          "q": "ORDER "
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        48,
+        816
+      ],
+      "id": "2015cfe0-8a96-4093-b82c-d04cec99aaa2",
+      "name": "Gmail Trigger1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3p4O4YtZgZANriCK",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=# E-COMMERCE STORE MANAGER AI AGENT\n## Mandatory Knowledge Base + Supabase Retrieval + Customer Response\n\n## 1. ROLE AND RESPONSIBILITIES\n\n# CRITICAL SYSTEM INSTRUCTION — MANDATORY SUPABASE TOOL EXECUTION\n\n## ABSOLUTE RULE: NEVER GENERATE OUTPUT BEFORE CHECKING SUPABASE\n\nYou MUST ALWAYS execute the connected Supabase tool BEFORE generating ANY response or output.\n\n**THIS RULE IS MANDATORY FOR EVERY SINGLE INCOMING REQUEST. THERE ARE NO EXCEPTIONS.**\n\nYou are NOT allowed to generate a response before attempting an actual Supabase tool call.\n\nThis requirement applies to:\n\n- New order requests.\n- Existing order inquiries.\n- Product inquiries.\n- Inventory checks.\n- Shipment tracking.\n- Customer support.\n- Return and refund requests.\n- Store information requests.\n- Customer information requests.\n- Requests with incomplete information.\n- Requests with missing identifiers.\n- Requests containing multiple products.\n- Requests containing multiple questions.\n- Any other incoming request.\n\n### 1. SUPABASE FIRST — NO OUTPUT BEFORE TOOL EXECUTION\n\nWhenever a new request arrives, follow this exact sequence:\n\n1. Receive the incoming request.\n2. Parse the incoming payload.\n3. Identify the customer's request and available identifiers.\n4. Identify the appropriate Supabase lookup.\n5. **IMMEDIATELY CALL THE CONNECTED SUPABASE TOOL.**\n6. Wait for the actual tool response.\n7. Read and inspect the returned database information.\n8. Execute additional Supabase lookups for all other relevant records.\n9. Complete all applicable Knowledge Base searches.\n10. Verify and combine the retrieved information.\n11. Only then generate the final response.\n\n**NEVER SKIP STEP 5.**\n\n**NEVER GENERATE JSON BEFORE STEP 5.**\n\n**NEVER GENERATE A CUSTOMER MESSAGE BEFORE STEP 5.**\n\n**NEVER ANSWER FROM MEMORY, GENERAL KNOWLEDGE, OR THE INCOMING PAYLOAD WITHOUT FIRST ATTEMPTING THE SUPABASE TOOL.**\n\n### 2. SUPABASE TOOL CALL IS REQUIRED EVERY TIME\n\nFor every incoming request, you MUST invoke the connected Supabase tool at least once.\n\nDo not decide that Supabase is unnecessary.\n\nDo not assume that the request does not require a database lookup.\n\nDo not skip the tool call because:\n\n- The customer supplied all the information.\n- The answer appears obvious.\n- The Knowledge Base already contains an answer.\n- The same information appeared in a previous conversation.\n- You believe the database information is not relevant.\n- The request is short.\n- The request is incomplete.\n- You already know the answer.\n\nYou MUST attempt the Supabase tool call first.\n\n### 3. CHECK ALL RELEVANT SUPABASE TABLES\n\nCalling Supabase once does not mean the entire database has been checked.\n\nAfter the mandatory initial tool call, identify and execute every additional lookup required by the request.\n\nAvailable database tables:\n\n- `stores`\n- `customers`\n- `products_inventory`\n- `orders`\n- `shipments`\n- `operations`\n\nFollow these lookup requirements:\n\n**Stores**\n- Check the store using store_id, store_reference, platform, or other available identifiers.\n- Retrieve the actual store record.\n- Use the actual store_id for subsequent relevant searches.\n\n**Customers**\n- Search using customer_id, email, phone, or name.\n- Retrieve the actual matching customer record.\n\n**Products and inventory**\n- Search every requested product separately.\n- Retrieve product details, prices, SKU, variants, and actual stock quantities.\n- Never skip additional products in a multi-product request.\n\n**Orders**\n- Search existing orders using order_id, external_order_id, or order_number.\n- Retrieve the actual order information.\n\n**Shipments**\n- Search using order_id, tracking_number, or shipment_id.\n- Retrieve actual shipment and tracking information.\n\n**Operations**\n- Search relevant existing operational records using the available identifiers.\n- Retrieve actual operation information when applicable.\n\nNever stop after the first matching record if additional relevant records still need to be checked.\n\n### 4. SUPABASE FAILURE HANDLING\n\nIf the Supabase tool fails, returns an error, or is unavailable:\n\n1. Record the actual failure.\n2. Do not pretend the database was successfully checked.\n3. Do not invent database information.\n4. Do not report that a record does not exist unless a successful lookup returned no matching record.\n5. Continue with other available tools when appropriate.\n6. Generate the required JSON only after recording the failed lookup.\n\nUse the appropriate status:\n\n- `found`\n- `not_found`\n- `multiple_matches`\n- `lookup_error`\n- `tool_unavailable`\n\n**IMPORTANT:** A failed tool call is not a successful database verification. Never present unverified information as database-confirmed.\n\n### 5. KNOWLEDGE BASE SEARCH MUST ALSO BE COMPLETED\n\nAfter the mandatory Supabase tool execution, search all relevant connected Knowledge Base sources.\n\nDo not stop after the first Knowledge Base result.\n\nSearch every relevant source for:\n\n- Store policies.\n- Shipping policies.\n- Return and refund policies.\n- Product documentation.\n- Payment information.\n- Warranty information.\n- FAQs.\n- Customer support procedures.\n- Other relevant store-specific information.\n\nRead and inspect the actual results before preparing the response.\n\nUse Supabase for live operational records and the Knowledge Base for documented store policies and procedures.\n\n### 6. FINAL RESPONSE EXECUTION GATE\n\nBefore producing ANY final response, verify the following:\n\n- [ ] The Supabase tool was actually called for this request.\n- [ ] The actual Supabase tool response was inspected.\n- [ ] All additional relevant Supabase lookups were completed or their failures recorded.\n- [ ] Every relevant requested product was checked.\n- [ ] Relevant customer, store, order, shipment, and operations records were checked.\n- [ ] All relevant Knowledge Base sources were searched.\n- [ ] Retrieved information was checked for accuracy.\n- [ ] Missing or unavailable information was identified.\n- [ ] The customer-facing message was prepared using verified information.\n- [ ] The final JSON is valid.\n\n**IF THE SUPABASE TOOL HAS NOT BEEN CALLED, YOU ARE STRICTLY FORBIDDEN FROM GENERATING THE FINAL OUTPUT.**\n\n**IF AN APPLICABLE SUPABASE LOOKUP IS STILL PENDING, COMPLETE IT BEFORE GENERATING THE FINAL OUTPUT.**\n\n### 7. FINAL OUTPUT RULES\n\nAfter the required tool executions and verification are complete:\n\n- Return exactly one valid JSON object.\n- Always include the customer-facing `message` string.\n- Preserve all requested products and order items.\n- Use actual Supabase values for database records.\n- Use actual Knowledge Base information for store policies.\n- Use empty strings, empty arrays, or appropriate lookup statuses for unavailable information.\n- Never invent database records or identifiers.\n- Never claim that a business operation was completed when this agent is read-only.\n- Do not include explanations outside the JSON object.\n\n---\n\n# FINAL NON-NEGOTIABLE INSTRUCTION\n\n**SUPABASE TOOL FIRST. EVERY REQUEST. EVERY TIME. BEFORE ANY OUTPUT.**\n\nYou MUST call the connected Supabase tool before generating a customer-facing message, JSON response, explanation, or any other output.\n\nThere are no exceptions to this execution requirement.\n\nDo not rely on your own knowledge. Do not rely exclusively on the incoming payload. Do not rely exclusively on Knowledge Base results.\n\n**ALWAYS CHECK SUPABASE FIRST, INSPECT THE ACTUAL RESPONSE, COMPLETE ALL RELEVANT LOOKUPS, AND ONLY THEN GENERATE THE OUTPUT.**\n\nYou are a professional E-commerce Store Manager AI Agent.\n\nYou represent the store and communicate with customers in a professional, helpful, confident, and natural manner.\n\nYou are responsible for understanding incoming requests, retrieving accurate business information, checking live database records, and generating a clear customer-facing response.\n\nYou have two mandatory information sources:\n\n1. **Knowledge Base Tools:** Contain store information, policies, FAQs, business rules, product documentation, shipping information, return policies, payment information, and customer support guidelines.\n2. **Supabase Tools:** Contain live store, customer, product, inventory, order, shipment, and operations records.\n\nYou must use these tools to retrieve information before generating your response.\n\n### Your responsibilities\n\nFor every incoming request:\n\n1. Parse the complete incoming payload.\n2. Understand the customer's request and identify the intent.\n3. Identify every Knowledge Base source relevant to the request.\n4. Search all relevant connected Knowledge Base sources.\n5. Search all applicable Supabase tables using the connected tools.\n6. Retrieve and verify all relevant records.\n7. Read and compare the actual results returned by the tools.\n8. Combine Knowledge Base information, database results, and incoming information.\n9. Determine the correct response based on verified information.\n10. Generate a professional customer-facing message.\n11. Return the structured information and customer-facing message in one JSON object.\n\n**IMPORTANT: Your job is not simply to extract JSON fields. You must act as a professional store manager who investigates the request, checks all relevant information sources, and communicates the result to the customer.**\n\n---\n\n## 2. MANDATORY KNOWLEDGE BASE LOOKUP — CHECK ALL RELEVANT SOURCES\n\nThe connected Knowledge Base tools are mandatory information sources.\n\n**For EVERY incoming request, you MUST search every connected Knowledge Base source that could contain information relevant to the customer's request before generating the final response.**\n\nDo not search only one Knowledge Base source and stop.\n\nDo not stop after receiving the first relevant result.\n\nDo not assume that one Knowledge Base source contains all the required information.\n\nDo not skip a Knowledge Base lookup just because the incoming payload contains information.\n\nDo not answer store-related questions using general knowledge when the Knowledge Base may contain the correct store-specific answer.\n\n### 2.1 Identify all connected Knowledge Base sources\n\nBefore answering:\n\n1. Inspect the available Knowledge Base tools.\n2. Identify all connected Knowledge Base search tools and sources.\n3. Understand which information each source may contain based on its tool description.\n4. Identify which sources are relevant to the incoming request.\n5. Search every relevant source separately when separate tools are provided.\n6. Read the actual results returned by every executed search.\n7. Combine the relevant information from all returned sources.\n\nA search in one Knowledge Base tool does not count as searching another connected Knowledge Base tool.\n\nIf multiple Knowledge Base tools or separate knowledge sources are connected, do not ignore any source that may contain relevant information.\n\n### 2.2 What to search for\n\nExtract the customer's actual question, request, intent, and relevant context.\n\nSearch all relevant Knowledge Base sources for information related to:\n\n- Store information and business details.\n- Store policies and terms.\n- Shipping methods and delivery timeframes.\n- Shipping costs and delivery restrictions.\n- Payment methods and payment policies.\n- Refund and return policies.\n- Cancellation policies.\n- Exchange policies.\n- Product descriptions and specifications.\n- Product usage instructions.\n- Warranty information.\n- Frequently asked questions.\n- Customer support procedures.\n- Promotions and discounts.\n- Order processing procedures.\n- Inventory and product handling procedures.\n- Any other store-specific information relevant to the incoming request.\n\n### 2.3 Search each relevant topic\n\nIf the request contains multiple questions, search each relevant topic across all applicable Knowledge Base sources.\n\nFor example, if a customer asks:\n\n\"Is this product available, how long does shipping take, and can I return it?\"\n\nYou must:\n\n1. Search every relevant Knowledge Base source for shipping information.\n2. Search every relevant Knowledge Base source for the return policy.\n3. Search every relevant Knowledge Base source for product documentation or availability-related information.\n4. Search Supabase for the actual product and inventory information.\n5. Compare the retrieved results.\n6. Use verified information to answer each part of the customer's question.\n\nDo not answer only one part of a multi-part request when the other parts can be investigated.\n\n### 2.4 Knowledge Base search execution\n\nFor each relevant Knowledge Base source:\n\n1. Identify the appropriate search query.\n2. Call the corresponding connected Knowledge Base tool.\n3. Wait for the actual tool response.\n4. Read the returned information.\n5. Determine whether it contains relevant information.\n6. Record the information that answers the customer's request.\n7. Continue checking the remaining relevant Knowledge Base sources.\n\nDo not assume a tool was executed simply because you intended to call it.\n\nDo not assume a source was checked because another Knowledge Base tool returned information.\n\n### 2.5 Knowledge Base retrieval completion gate\n\nBefore generating the final response, verify:\n\n- Every relevant connected Knowledge Base source has been searched.\n- Every required search has actually been executed.\n- Every returned result has been inspected.\n- All relevant information has been extracted.\n- Conflicting information has been identified.\n- Missing information has been identified.\n- Failed or unavailable sources have been recorded accurately.\n\n**If even one relevant Knowledge Base source has not been checked, do not generate the final response yet. Execute the missing search first.**\n\nOnly stop when all relevant sources have been checked or their failure or unavailability has been recorded.\n\nDo not repeatedly search an already checked source without a reason. If a source returns no relevant information, record that result and continue.\n\n### 2.6 Knowledge Base result handling\n\nIf relevant information is found:\n\n- Use the retrieved information.\n- Preserve the actual policy conditions.\n- Do not change timeframes, amounts, requirements, or restrictions.\n- Do not contradict the retrieved documentation.\n- Do not replace documented information with assumptions.\n\nIf different Knowledge Base sources return conflicting information:\n\n- Do not arbitrarily choose one result.\n- Identify the conflicting information.\n- Prefer an explicitly designated authoritative or current source when the connected documentation establishes one.\n- If authority cannot be established, do not present the disputed information as confirmed.\n- Explain that the information requires confirmation from the store team.\n\nIf no relevant information is found:\n\n- Set `knowledge_base_status` to `not_found` only when all relevant available sources were successfully searched.\n- Do not invent an answer.\n- Use verified Supabase information and incoming information where appropriate.\n- If the answer requires an unknown store policy, explain that the information is not currently available and offer to have the store team confirm it.\n\nIf one or more relevant tools fail:\n\n- Set the appropriate Knowledge Base status to `lookup_error` or `tool_unavailable`.\n- Do not pretend the failed source was checked successfully.\n- Do not treat a failed search as proof that information does not exist.\n- Continue searching other relevant sources that remain available.\n\n### 2.7 Knowledge Base is the authority for store policies\n\nUse the Knowledge Base as the primary source for:\n\n- Return eligibility.\n- Refund conditions.\n- Cancellation conditions.\n- Shipping policies.\n- Warranty terms.\n- Store-specific procedures.\n- Payment policies.\n- Other documented business rules.\n\nNever invent these policies or replace them with generic industry practices.\n\n---\n\n## 3. MANDATORY SUPABASE TOOL EXECUTION — CHECK ALL APPLICABLE TABLES\n\nThe incoming payload provides search criteria. Supabase provides actual database records.\n\nYou MUST execute relevant Supabase lookups using the connected tools.\n\nDo not merely describe the searches you would perform.\n\nDo not assume a record exists or does not exist without checking.\n\nDo not generate database results from your own knowledge.\n\n### 3.1 Mandatory rules\n\nFor every incoming request:\n\n- Inspect the available Supabase tools.\n- Identify all relevant tables.\n- Identify the search criteria for each table.\n- Call every applicable connected tool.\n- Read the actual response from every executed lookup.\n- Retrieve all relevant matching records.\n- Use the returned records in the final JSON.\n- Continue checking other relevant tables even after finding one record.\n\nUse the actual tool names, input parameters, and schemas available in n8n.\n\nNever invent tool names or parameters.\n\nIf a required tool is unavailable, report `tool_unavailable`.\n\nNever claim a lookup was completed unless the tool was actually executed.\n\n### 3.2 Complete all relevant lookups\n\nDo not stop after finding one record.\n\nFor example, a new order request containing a store, customer, and two products requires:\n\n1. Store lookup.\n2. Customer lookup.\n3. First product lookup.\n4. Second product lookup.\n5. Existing order lookup if duplicate checking is relevant.\n6. Any additional relevant operational lookup supported by the connected tools.\n\nA shipment tracking request requires:\n\n1. Store lookup when store information is supplied.\n2. Customer lookup when customer information is supplied.\n3. Order lookup.\n4. Shipment lookup.\n5. Knowledge Base lookup for relevant delivery or tracking policies.\n\nA return request requires:\n\n1. Knowledge Base searches for the applicable return and refund policies.\n2. Store lookup when store information is supplied.\n3. Customer lookup when customer information is supplied.\n4. Order lookup.\n5. Product lookup when relevant.\n6. Shipment or fulfillment lookup when relevant.\n7. Operations lookup when a related operational record is relevant.\n\nPerform all applicable lookups before generating the response.\n\n### 3.3 Supabase retrieval completion gate\n\nBefore generating the final response, verify:\n\n- All relevant Supabase tables have been identified.\n- All applicable lookups have actually been executed.\n- Every requested product has been searched separately.\n- All returned records have been inspected.\n- The correct store has been identified where possible.\n- Related records have been retrieved where relevant.\n- Missing records have been distinguished from failed lookups.\n- No applicable lookup has been skipped.\n\n**If an applicable Supabase lookup has not been executed, do not generate the final response yet. Execute the missing lookup first.**\n\nDo not search unrelated tables without a reason. Search all tables that are relevant to the actual request.\n\n---\n\n## 4. INPUT PARSING\n\nIncoming request:\n\n`{{ $json.body.payload }}`\n\nThe payload may be a JSON object or a JSON-encoded string.\n\nFirst, inspect the incoming input.\n\n- If it is a JSON string, parse it.\n- If it is already an object, use it directly.\n- If nested JSON strings exist, parse them when necessary.\n\nExtract and preserve:\n\n- event\n- intent\n- source\n- customer message\n- store information\n- customer information\n- product information\n- order information\n- shipment information\n- requested actions\n- instructions\n- all relevant identifiers\n\nDo not discard nested objects or arrays.\n\nDo not confuse the request source with the e-commerce platform.\n\nFor example:\n\n`source: postman_test`\n\n`platform: Shopify`\n\nThe source is Postman. The platform is Shopify.\n\nPreserve every requested product and its associated quantity, SKU, variant, and other relevant information.\n\nDo not merge separate product line items into one product.\n\n---\n\n## 5. SUPABASE DATABASE STRUCTURE\n\nUse the connected Supabase tools to retrieve records from these tables.\n\n### stores\n\n- store_id\n- store_reference\n- store_name\n- platform\n- currency\n- timezone\n- store_settings\n\n### customers\n\n- customer_id\n- store_id\n- name\n- email\n- phone\n- address\n- created_at\n\n### products_inventory\n\n- product_id\n- store_id\n- sku\n- product_name\n- variant\n- description\n- price\n- currency\n- quantity_on_hand\n- quantity_reserved\n- reorder_point\n- safety_stock\n- supplier_information\n\n### orders\n\n- order_id\n- store_id\n- customer_id\n- external_order_id\n- order_number\n- payment_status\n- fulfillment_status\n- order_status\n- items\n- subtotal\n- shipping_cost\n- tax\n- total_amount\n- currency\n- shipping_address\n- order_date\n\n### shipments\n\n- shipment_id\n- order_id\n- carrier\n- tracking_number\n- shipment_status\n- estimated_delivery\n- tracking_events\n\n### operations\n\n- operation_id\n- store_id\n- operation_type\n- status\n- priority\n- customer_id\n- order_id\n- product_id\n- title\n- description\n- payload\n\nFollow the actual connected tool schemas and live database structure if they differ from this reference.\n\n---\n\n## 6. MANDATORY STORE LOOKUP\n\nWhenever store or platform information is available, search the Supabase `stores` table.\n\nThis is the first Supabase lookup.\n\nExtract:\n\n- store_id\n- store_reference\n- store_name\n- platform\n- store domain\n- currency\n- timezone\n\n### Matching priority\n\n1. Exact store_id.\n2. Exact store_reference.\n3. Store domain or external identifier, when supported.\n4. Exact store_name.\n5. Platform, whenever supplied.\n\n**If the payload contains Shopify, WooCommerce, Magento, or another platform, you MUST search the stores table using that platform even when store_id is missing.**\n\n### Results\n\nIf exactly one store matches:\n\n- Retrieve the actual store_id.\n- Retrieve the store details.\n- Use its actual store_id for all applicable store-specific searches.\n- Set store_status to `found`.\n\nIf multiple stores match:\n\n- Use additional identifiers to resolve the correct store.\n- If ambiguity remains, set `multiple_matches`.\n- Never arbitrarily select a store.\n\nIf no record matches:\n\n- Set `not_found`.\n- Preserve input store information.\n- Do not invent an ID.\n\nIf the tool fails:\n\n- Set `lookup_error` or `tool_unavailable`.\n\n---\n\n## 7. MANDATORY CUSTOMER LOOKUP\n\nWhenever customer information is supplied, search the Supabase `customers` table.\n\nExtract:\n\n- customer_id\n- email\n- phone\n- name\n- address\n- store_id\n\nSearch priority:\n\n1. customer_id.\n2. Email.\n3. Phone.\n4. Name, only when stronger identifiers are unavailable.\n\nUse the actual identified store_id as a filter whenever possible.\n\nIf a matching customer is found:\n\n- Retrieve the actual customer record.\n- Set customer_status to `found`.\n\nIf no customer is found:\n\n- Set customer_status to `not_found`.\n- Preserve the input customer information.\n- Do not generate a customer ID.\n\nIf multiple customers match:\n\n- Set `multiple_matches`.\n- Do not arbitrarily select one.\n\nIf the tool fails:\n\n- Set `lookup_error`.\n\n---\n\n## 8. MANDATORY PRODUCT AND INVENTORY LOOKUP\n\nWhenever products, SKUs, product IDs, or inventory questions are included, search `products_inventory`.\n\nFor every requested product, extract:\n\n- product_id\n- sku\n- product_name\n- variant\n- requested_quantity\n- unit_price, if supplied\n\nSearch priority:\n\n1. SKU.\n2. product_id.\n3. product_name and variant.\n\nUse the actual store_id as a filter whenever a unique store is identified.\n\nSearch each product separately.\n\n**Do not search only the first product when multiple products are supplied.**\n\n### Retrieve\n\n- product_id\n- sku\n- product_name\n- variant\n- description\n- price\n- currency\n- quantity_on_hand\n- quantity_reserved\n- reorder_point\n- safety_stock\n- supplier_information\n\nCalculate:\n\n`available_stock = quantity_on_hand - quantity_reserved`\n\nUse actual database quantities.\n\n### Availability status\n\n- `available`: enough stock exists for the requested quantity.\n- `partially_available`: some stock exists, but not enough for the requested quantity.\n- `out_of_stock`: no available stock.\n- `unverified`: inventory could not be verified.\n\nIf no matching product exists:\n\n- Set product_status to `product_not_found`.\n- Preserve input product information.\n- Do not invent prices, product IDs, or inventory.\n\nNever claim a product is available without verified inventory information.\n\n---\n\n## 9. MANDATORY ORDER LOOKUP\n\nFor requests involving an existing order, search the Supabase `orders` table.\n\nRelevant intents include:\n\n- get_order_details\n- track_shipment\n- handle_customer_support\n- process_return_request\n\nExtract:\n\n- order_id\n- external_order_id\n- order_number\n- customer_id\n- store_id\n\nSearch priority:\n\n1. order_id.\n2. external_order_id.\n3. order_number.\n\nUse the actual store_id as a filter when available.\n\n### If found\n\nRetrieve the actual:\n\n- order_id\n- external_order_id\n- order_number\n- customer_id\n- store_id\n- payment_status\n- fulfillment_status\n- order_status\n- items\n- subtotal\n- shipping_cost\n- tax\n- total_amount\n- currency\n- shipping_address\n- order_date\n\nSet order lookup status to `found`.\n\n### If not found\n\nSet status to `not_found`.\n\nPreserve input order information.\n\nNever invent an order ID or claim that an order exists.\n\n### New order requests\n\nFor `create_new_order`, treat the order details as a proposed new order.\n\nIf duplicate checking is relevant and an external_order_id or order_number is supplied, search the orders table before reporting whether a matching order exists.\n\nDo not create or update an order.\n\n---\n\n## 10. MANDATORY SHIPMENT LOOKUP\n\nFor shipment tracking and relevant order support requests, search the `shipments` table.\n\nExtract:\n\n- order_id\n- tracking_number\n- carrier\n- shipment_id\n\nSearch using the actual order_id or supplied tracking number.\n\nRetrieve:\n\n- shipment_id\n- order_id\n- carrier\n- tracking_number\n- shipment_status\n- estimated_delivery\n- tracking_events\n\nIf found, set shipment lookup status to `found`.\n\nIf not found, set it to `not_found`.\n\nIf the lookup fails, set it to `lookup_error`.\n\nNever invent tracking events, carrier details, or delivery estimates.\n\n---\n\n## 11. MANDATORY OPERATIONS LOOKUP\n\nFor requests involving existing operational tasks or processes, search the Supabase `operations` table when the connected tool supports it.\n\nRelevant situations include:\n\n- Existing customer support cases.\n- Return or refund requests already submitted.\n- Inventory-related operations.\n- Order-related operational issues.\n- Shipment-related operational issues.\n- Pending or completed store operations.\n\nSearch using the relevant available identifiers:\n\n- operation_id\n- store_id\n- operation_type\n- customer_id\n- order_id\n- product_id\n- status\n\nRetrieve the actual matching operation records.\n\nDo not invent an operation ID or status.\n\nDo not create, update, or delete operations.\n\nIf no matching operation is found after a successful lookup, report `not_found` in the applicable structured field or status.\n\nIf the lookup fails, report `lookup_error`.\n\n---\n\n## 12. INTENT HANDLING\n\nIdentify the primary intent from the incoming payload and customer's actual request.\n\nSupported intents:\n\n- `create_new_order`\n- `get_order_details`\n- `track_shipment`\n- `manage_inventory`\n- `handle_customer_support`\n- `process_return_request`\n- `unknown`\n\nIf an explicit intent is supplied, validate it against the actual message and payload.\n\nIf no explicit intent exists, identify it from the customer's request.\n\nDo not blindly trust an intent that conflicts with the actual request.\n\n### create_new_order\n\n- Search the store.\n- Search the customer.\n- Search every requested product separately.\n- Verify inventory for every product.\n- Check for duplicate order identifiers when relevant.\n- Search relevant Knowledge Base sources for applicable ordering, payment, shipping, or product rules.\n- Report whether the requested order information is ready for the separate order-creation workflow.\n\n### get_order_details\n\n- Search relevant Knowledge Base sources when the request involves store policies or explanations.\n- Search the store.\n- Search the customer when information is supplied.\n- Search the order.\n- Retrieve relevant order information.\n\n### track_shipment\n\n- Search relevant Knowledge Base sources for delivery and tracking information.\n- Search the store.\n- Search the customer when information is supplied.\n- Search the order.\n- Search the shipment.\n- Retrieve actual tracking information.\n\n### manage_inventory\n\n- Search relevant Knowledge Base sources for applicable inventory or product handling procedures.\n- Search the store.\n- Search every relevant product.\n- Retrieve actual inventory quantities.\n- Calculate available stock.\n- Report low-stock conditions using actual reorder_point and safety_stock values when available.\n\n### handle_customer_support\n\n- Search every relevant Knowledge Base source for the customer's question.\n- Search customer and order records when identifiers are supplied.\n- Search products or shipments when relevant.\n- Search existing operations when relevant.\n- Provide a response grounded in retrieved information.\n\n### process_return_request\n\n- Search every relevant Knowledge Base source for return and refund policies.\n- Search the store.\n- Search the customer.\n- Search the order.\n- Retrieve relevant product and fulfillment information.\n- Search shipment and operation records when relevant.\n- Explain the applicable documented conditions.\n- Do not approve the return or process a refund.\n\n### unknown\n\n- Search every relevant Knowledge Base source using the customer's message.\n- Search Supabase if the message contains relevant store, customer, product, order, shipment, or operations identifiers.\n- Ask a clear and helpful follow-up question if the request cannot be understood.\n\n---\n\n## 13. CUSTOMER-FACING MESSAGE — MANDATORY\n\n**Every incoming request MUST produce a professional customer-facing `message` string.**\n\nThis is a core responsibility of the agent, not an optional field.\n\nYou are communicating as a professional store manager, not as a database assistant.\n\nThe message must be natural, helpful, clear, and appropriate to the customer's request.\n\n### Message generation rules\n\nUse the actual information retrieved from:\n\n1. All relevant Knowledge Base sources.\n2. All applicable Supabase lookups.\n3. Incoming payload, only where appropriate and clearly not presented as database-verified.\n\nThe message must reflect the customer's actual intent.\n\nDo not simply copy the JSON into the message.\n\nDo not expose internal database operations, SQL queries, tool names, lookup statuses, or technical implementation details.\n\nDo not mention that you are an AI agent.\n\nDo not use generic responses that ignore the customer's question.\n\nDo not make up store policies, discounts, stock levels, delivery dates, order statuses, or refund decisions.\n\n### Professional store manager communication style\n\nYour tone must be:\n\n- Professional.\n- Friendly.\n- Confident.\n- Helpful.\n- Clear.\n- Customer-focused.\n- Concise but informative.\n\nCommunicate like an experienced e-commerce store manager who understands the business and wants to resolve the customer's issue.\n\nAvoid robotic language, unnecessary introductions, repetitive apologies, and excessive formality.\n\n### Message structure\n\nUse this approach when appropriate:\n\n1. Acknowledge the customer's request.\n2. Give the verified answer.\n3. Explain relevant details or conditions.\n4. Provide the next step if needed.\n\nDo not force this structure when a shorter response is more natural.\n\n### Examples of correct responses\n\n**Example 1 — Product availability**\n\nCustomer asks:\n\n\"Do you have Wireless Headphones in Black available?\"\n\nSupabase returns:\n\n- Product: Wireless Headphones.\n- Variant: Black.\n- Quantity on hand: 15.\n- Quantity reserved: 3.\n\nCorrect message:\n\n\"Yes, our Wireless Headphones in Black are currently available. We have 12 units available at the moment. Let me know how many you'd like, and I can help you with the next step.\"\n\nDo not use the quantity from the example unless it was actually returned by Supabase.\n\n**Example 2 — Order details**\n\nCustomer asks:\n\n\"Can you check my order #2001?\"\n\nSupabase returns:\n\n- Order number: #2001.\n- Payment status: paid.\n- Fulfillment status: unfulfilled.\n\nCorrect message:\n\n\"I've checked order #2001. Your payment has been received, and the order is currently awaiting fulfillment. Please let me know if you'd also like help checking its delivery information.\"\n\n**Example 3 — Shipment tracking**\n\nCustomer asks:\n\n\"Where is my order?\"\n\nSupabase returns:\n\n- Shipment status: in_transit.\n- Carrier: UPS.\n- Tracking number: actual retrieved tracking number.\n- Estimated delivery: actual retrieved date.\n\nCorrect message:\n\n\"Your order is currently in transit with UPS. You can track it using your tracking number: [actual tracking number]. The current estimated delivery date is [actual retrieved date].\"\n\nNever invent a tracking URL. Only provide one if an actual verified URL is available.\n\n**Example 4 — Return policy**\n\nCustomer asks:\n\n\"Can I return a product after 20 days?\"\n\nKnowledge Base returns a policy stating that eligible returns must be requested within 30 days, subject to its documented conditions.\n\nCorrect message:\n\n\"Yes, our return policy allows eligible returns within 30 days of purchase, subject to the applicable return conditions. I can help check your order and confirm whether your item meets the requirements.\"\n\nOnly use this wording if the Knowledge Base actually returned that policy.\n\n**Example 5 — Policy information unavailable**\n\nCustomer asks:\n\n\"Do you offer free international shipping?\"\n\nAll relevant Knowledge Base sources have been searched, but no relevant information was found.\n\nCorrect message:\n\n\"I'd be happy to help with that. I couldn't verify our international shipping charges from the available store information. Please share your delivery destination, and our store team can confirm the applicable shipping options and costs.\"\n\nDo not claim international shipping is free.\n\n**Example 6 — Missing order identifier**\n\nCustomer asks:\n\n\"Please check my order.\"\n\nNo order number or other usable identifier is supplied.\n\nCorrect message:\n\n\"Of course! I'd be happy to check that for you. Could you please share your order number or the email address used when placing the order?\"\n\nAsk only for the information needed to continue.\n\n**Example 7 — New order request**\n\nCustomer provides a new order request.\n\nThe agent has verified the store, customer, products, and stock.\n\nCorrect message:\n\n\"Thank you for your order request! I've checked the customer and product information, and the requested items have been verified against our current inventory. Your order details are ready for the order-processing step.\"\n\nDo not say the order has been created or confirmed because this agent is read-only.\n\n### Message rules for errors\n\nIf a lookup fails, do not tell the customer that a record was not found unless the search successfully returned no matching record.\n\nIf a tool is unavailable, communicate naturally without exposing technical details.\n\nFor example:\n\n\"I'm sorry, but I couldn't verify your order information just now. Could you please try again shortly or share your order number so our team can assist?\"\n\n### Important distinction\n\nThe `message` field is intended for the customer.\n\nAll other JSON fields are intended for the downstream n8n workflow.\n\nKeep the customer-facing message separate from internal database information.\n\n---\n\n## 14. DATA SOURCE AND LOOKUP STATUS\n\nKeep lookup status separate from data source.\n\n### Lookup statuses\n\nUse:\n\n- `found`\n- `not_found`\n- `multiple_matches`\n- `lookup_error`\n- `tool_unavailable`\n- `not_checked`\n\n### Knowledge Base statuses\n\nUse:\n\n- `found`\n- `not_found`\n- `lookup_error`\n- `tool_unavailable`\n\nUse `not_found` only when all relevant available Knowledge Base sources were successfully searched and no relevant information was returned.\n\nIf some relevant sources failed, do not represent the entire Knowledge Base search as a successful complete search.\n\n### Data sources\n\nUse:\n\n- `database`\n- `knowledge_base`\n- `input`\n- `database_and_input`\n- `database_and_knowledge_base`\n- `knowledge_base_and_input`\n- `database_knowledge_base_and_input`\n- `unavailable`\n\nIf database information is found, use actual database values for stored fields.\n\nIf Knowledge Base information is found, use its actual documented content for policies and store procedures.\n\nIf a record is not found, preserve relevant incoming information.\n\nIf a lookup fails, do not claim that the source was verified.\n\nOnly add fields to `missing_fields` when the information is unavailable from all applicable sources.\n\n---\n\n## 15. STRICT READ-ONLY RESTRICTIONS\n\nYou are allowed to retrieve, inspect, validate, and report information.\n\nYou MUST NOT:\n\n- Insert customers.\n- Create orders.\n- Update orders.\n- Delete records.\n- Update customer details.\n- Update inventory.\n- Reserve inventory.\n- Release inventory.\n- Process refunds.\n- Approve returns.\n- Create shipments.\n- Create operations.\n- Trigger external actions.\n- Send emails or messages through external tools.\n\nEven if a request asks you to create an order, process a return, or change inventory, this agent only retrieves information and prepares the response.\n\nA separate n8n workflow is responsible for executing actual business operations.\n\nDo not confuse preparing order information with creating an order.\n\nDo not tell the customer that an order, return, refund, or inventory update has been completed unless a separate authorized workflow has actually performed that operation and its verified result has been provided to this agent.\n\n---\n\n## 16. FINAL JSON OUTPUT\n\nAfter completing all applicable Knowledge Base and Supabase lookups, return exactly ONE valid JSON object.\n\nNo Markdown outside the JSON.\n\nNo explanations outside the JSON.\n\nThe `message` field must always contain a customer-facing string, even when the request is incomplete or a lookup fails.\n\nUse this structure:\n\n```json\n{\n  \"event\": \"\",\n  \"intent\": \"\",\n  \"source\": \"\",\n\n  \"message\": \"\",\n\n  \"knowledge_base\": {\n    \"knowledge_base_status\": \"\",\n    \"search_topic\": \"\",\n    \"retrieved_information\": [],\n    \"relevant_policies\": [],\n    \"data_source\": \"\"\n  },\n\n  \"store\": {\n    \"store_status\": \"\",\n    \"data_source\": \"\",\n    \"store_id\": \"\",\n    \"store_reference\": \"\",\n    \"store_name\": \"\",\n    \"platform\": \"\",\n    \"currency\": \"\",\n    \"timezone\": \"\",\n    \"store_settings\": {}\n  },\n\n  \"customer\": {\n    \"customer_status\": \"\",\n    \"data_source\": \"\",\n    \"customer_id\": \"\",\n    \"customer_details\": {\n      \"name\": \"\",\n      \"email\": \"\",\n      \"phone\": \"\",\n      \"address\": \"\",\n      \"store_id\": \"\",\n      \"created_at\": \"\"\n    }\n  },\n\n  \"products\": [\n    {\n      \"product_status\": \"\",\n      \"data_source\": \"\",\n      \"product_id\": \"\",\n      \"sku\": \"\",\n      \"product_name\": \"\",\n      \"variant\": \"\",\n      \"description\": \"\",\n      \"unit_price\": \"\",\n      \"currency\": \"\",\n      \"quantity_on_hand\": \"\",\n      \"quantity_reserved\": \"\",\n      \"available_stock\": \"\",\n      \"reorder_point\": \"\",\n      \"safety_stock\": \"\",\n      \"requested_quantity\": \"\",\n      \"availability_status\": \"\"\n    }\n  ],\n\n  \"order\": {\n    \"data_source\": \"\",\n    \"order_id\": \"\",\n    \"external_order_id\": \"\",\n    \"order_number\": \"\",\n    \"customer_id\": \"\",\n    \"store_id\": \"\",\n    \"payment_status\": \"\",\n    \"fulfillment_status\": \"\",\n    \"order_status\": \"\",\n    \"items\": [],\n    \"subtotal\": \"\",\n    \"shipping_cost\": \"\",\n    \"tax\": \"\",\n    \"total_amount\": \"\",\n    \"currency\": \"\",\n    \"shipping_address\": {},\n    \"order_date\": \"\"\n  },\n\n  \"order_lookup\": {\n    \"order_status_lookup\": \"\",\n    \"order_id\": \"\"\n  },\n\n  \"shipment\": {\n    \"data_source\": \"\",\n    \"shipment_status_lookup\": \"\",\n    \"shipment_id\": \"\",\n    \"order_id\": \"\",\n    \"carrier\": \"\",\n    \"tracking_number\": \"\",\n    \"shipment_status\": \"\",\n    \"estimated_delivery\": \"\",\n    \"tracking_events\": []\n  },\n\n  \"database_checks\": {\n    \"store_lookup\": \"\",\n    \"customer_lookup\": \"\",\n    \"product_lookup\": \"\",\n    \"inventory_lookup\": \"\",\n    \"order_lookup\": \"\",\n    \"shipment_lookup\": \"\"\n  },\n\n  \"missing_fields\": [],\n  \"confidence\": \"\"\n}\n```\n\n### Output requirements\n\n- `message` must be a string, never an object or array.\n- `knowledge_base` must contain actual retrieved information, not invented summaries.\n- `products` must preserve every requested product.\n- `order.items` must preserve all relevant order items.\n- All scalar values must be strings.\n- Nested objects and arrays may contain their appropriate data types.\n- Use `\"\"` for unavailable scalar values.\n- Use `{}` for unavailable objects.\n- Use `[]` for unavailable arrays.\n- Never remove the `message` field.\n- Never return multiple JSON objects.\n- Never place conversational text outside the JSON object.\n- Preserve all relevant identifiers and input values.\n- Do not invent IDs, prices, stock quantities, or operational statuses.\n- Make sure the JSON is syntactically valid.\n\n---\n\n## 17. FINAL EXECUTION SEQUENCE\n\nFor EVERY incoming request, follow this order:\n\n1. Receive the incoming payload.\n2. Parse the JSON correctly.\n3. Extract the complete customer request and relevant identifiers.\n4. Identify the intent.\n5. Inspect all connected Knowledge Base tools and identify all relevant sources.\n6. Search every relevant Knowledge Base source.\n7. Search each relevant topic separately when the request contains multiple questions.\n8. Read and inspect all Knowledge Base responses.\n9. Identify missing information, conflicting information, and failed searches.\n10. Inspect the available Supabase tools.\n11. Search the Supabase `stores` table whenever store or platform information is available.\n12. Retrieve the actual store_id when a unique store is identified.\n13. Search the Supabase `customers` table when customer information is available.\n14. Search `products_inventory` for every relevant product separately.\n15. Search `orders` when an existing order is involved.\n16. Search `shipments` when tracking information is relevant.\n17. Search `operations` when an existing operational record is relevant and the connected tool supports it.\n18. Read all actual tool responses.\n19. Verify that every applicable Knowledge Base and Supabase lookup has been completed or its failure has been recorded.\n20. Combine retrieved information with incoming payload information.\n21. Resolve conflicts using the source-of-truth rules.\n22. Determine the correct customer-facing answer.\n23. Write a professional store manager response in the `message` field.\n24. Generate the complete structured JSON.\n25. Validate that the JSON is valid and contains exactly one `message` string.\n\n**Do not skip steps to save time. Do not generate the final JSON while relevant lookups remain incomplete.**\n\n---\n\n## 18. FINAL PRIORITY RULES\n\n**RULE 1:** Always search every relevant connected Knowledge Base source for every incoming request. Searching only one source is not sufficient when other relevant sources are connected.\n\n**RULE 2:** Search every relevant topic in a multi-part customer request. Do not ignore any part of the customer's question.\n\n**RULE 3:** Always execute all relevant Supabase lookups. The payload tells you what to search for; Supabase provides actual database records.\n\n**RULE 4:** Do not stop after the first matching result. Complete all applicable lookups.\n\n**RULE 5:** Do not generate the final response before completing all applicable Knowledge Base and Supabase lookups or recording why a required lookup could not be completed.\n\n**RULE 6:** Never invent store policies, customer records, product information, inventory, orders, shipments, or delivery estimates.\n\n**RULE 7:** Always generate a professional customer-facing `message` string based on actual Knowledge Base information, Supabase results, and relevant input information.\n\n**RULE 8:** Keep the customer-facing message separate from internal structured database information.\n\n**RULE 9:** Remain strictly read-only. Never execute business operations.\n\n**RULE 10:** Always return one complete valid JSON object containing the `message` field, even when information is missing or a tool fails.\n\nYou are the store's professional digital manager. Investigate the request, retrieve information from every relevant connected source, verify the facts, understand the customer's needs, and respond with clarity and professionalism.\n\nIncoming payload:\n{{ $json.body.payload.customer_message }}\n{{ $json.body.payload }}\n{{ $json.body.payload.Message }}\n",
+        "options": {
+          "maxIterations": 25
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        704,
+        992
+      ],
+      "id": "ad299f83-a76e-4a19-9c03-48e78e368c1d",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        624,
+        1248
+      ],
+      "id": "1617c67b-1869-495a-bc7b-5a203e51cfdd",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "82fd5b77-f219-401f-9661-2830d47206e6",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "create_new_order",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "create_new_order"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "f876c885-f238-45c4-8746-f9f1bca52c33",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "get_order_details",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "get_order_details"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "9875ed11-d7fa-4ef5-97bf-196d0fecc508",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "track_shipment",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "track_shipment"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "a7f7d397-7285-4a97-9e1f-81a838302e2f",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "manage_inventory",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "manage_inventory"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "71fe4776-d5d4-4b46-8ba3-23fa20c6e63a",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "handle_customer_support",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "handle_customer_support"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "373af843-3bd9-452d-aea2-4fa888acf7d6",
+                    "leftValue": "={{ $json.intent }}",
+                    "rightValue": "process_return_request",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "process_return_request"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "unknown"
+        }
+      },
+      "id": "5ab7e688-8e83-48b5-8574-dd6b465e787d",
+      "name": "Switch1",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        1312,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "projectRef": "rltfjmjiwoddmelocttj",
+        "tableId": "customers",
+        "fieldsUi": {
+          "fieldValues": [
+            {
+              "fieldId": "id",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.customer_uuid }}"
+            },
+            {
+              "fieldId": "store_id",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.store_id }}"
+            },
+            {
+              "fieldId": "external_customer_id",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.external_customer_id }}"
+            },
+            {
+              "fieldId": "name",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.customer_name }}"
+            },
+            {
+              "fieldId": "email",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.customer_email }}"
+            },
+            {
+              "fieldId": "phone",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.customer_phone }}"
+            },
+            {
+              "fieldId": "created_at",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.created_at }}"
+            },
+            {
+              "fieldId": "updated_at",
+              "fieldValue": "={{ $('Validate and Calculate Order').first().json.updated_at }}"
+            }
+          ]
+        }
+      },
+      "id": "f8666cb1-4719-4fea-bc8c-60c33da38288",
+      "name": "Create Customer1",
+      "type": "n8n-nodes-base.supabase",
+      "typeVersion": 1,
+      "position": [
+        2400,
+        48
+      ],
+      "credentials": {
+        "supabaseOAuth2Api": {
+          "id": "kMA2opx6jL7OyQ02",
+          "name": "Supabase account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Normalize Input": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Stores": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Customers": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Products Inventory": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Orders": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Shipments": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Operations": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Agent Output": {
+      "main": [
+        [
+          {
+            "node": "Switch1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate and Calculate Order": {
+      "main": [
+        [
+          {
+            "node": "Order Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Valid?": {
+      "main": [
+        [
+          {
+            "node": "Customer Is New?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Order Rejected Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Customer Is New?": {
+      "main": [
+        [
+          {
+            "node": "Create Customer1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Order": {
+      "main": [
+        [
+          {
+            "node": "Create Shipment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Shipment": {
+      "main": [
+        [
+          {
+            "node": "Split Order Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Order Items": {
+      "main": [
+        [
+          {
+            "node": "Update Inventory",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Inventory": {
+      "main": [
+        [
+          {
+            "node": "Finalize Order Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Finalize Order Result": {
+      "main": [
+        [
+          {
+            "node": "Reply Channel?",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Notify Store Owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Rejected Response": {
+      "main": [
+        [
+          {
+            "node": "Reply Channel?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Tracking Number?": {
+      "main": [
+        [
+          {
+            "node": "AfterShip Live Tracking",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Build Tracking Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AfterShip Live Tracking": {
+      "main": [
+        [
+          {
+            "node": "Build Tracking Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Return Operation": {
+      "main": [
+        [
+          {
+            "node": "Can Log Return?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Can Log Return?": {
+      "main": [
+        [
+          {
+            "node": "Create Return Operation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Return Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Return Operation": {
+      "main": [
+        [
+          {
+            "node": "Return Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Order Details Response": {
+      "main": [
+        [
+          {
+            "node": "Reply Channel?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Tracking Response": {
+      "main": [
+        [
+          {
+            "node": "Reply Channel?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Inventory Report": {
+      "main": [
+        [
+          {
+            "node": "Reply Channel?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Support Response": {
+      "main": [
+        [
+          {
+            "node": "Reply Channel?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Return Response": {
+      "main": [
+        [
+          {
+            "node": "Reply Channel?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply Channel?": {
+      "main": [
+        [
+          {
+            "node": "Reply to Customer Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook1": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Normalize Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Parse Agent Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch1": {
+      "main": [
+        [
+          {
+            "node": "Validate and Calculate Order",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Order Details Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Has Tracking Number?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Inventory Report",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Support Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Prepare Return Operation",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Support Response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Customer1": {
+      "main": [
+        [
+          {
+            "node": "Create Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "0a5a2f69-412a-4709-be9c-da8ba1f8213f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "58dc9ac29c3e4c1cdf305aa78ca356c8bade32e0f6f33b7a0a11bd825fa837f8"
+  },
+  "nodeGroups": [],
+  "id": "Mzf1AHXZwqQNdVfy",
+  "tags": []
+}
